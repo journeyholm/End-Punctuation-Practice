@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Punctuation Path</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --game-width: 800;
+            --game-height: 600;
+        }
+
+        html {
+            height: 100%;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%; /* Changed from 100vh */
+            width: 100vw;
+            background-color: #192a56; /* Darker blue background */
+            font-family: 'Press Start 2P', cursive;
+            color: white;
+            overflow: hidden;
+        }
+
+        h1 {
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+            color: white;
+            text-shadow: 3px 3px #000;
+            margin-bottom: 1rem;
+            flex-shrink: 0; /* Prevents the title from being squished */
+        }
+
+        #game-wrapper {
+            width: 100%;
+            flex-grow: 1; /* Allows this element to fill available space */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 0; /* Prevents flexbox overflow issues */
+        }
+
+        #game-container {
+            position: relative;
+            border: 8px solid #000;
+            border-radius: 10px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            overflow: hidden;
+            background-color: #74b0ff;
+            aspect-ratio: var(--game-width) / var(--game-height);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none; /* Prevents default browser touch actions like scrolling */
+        }
+
+        #ui-container {
+            position: absolute;
+            top: 1.5%;
+            left: 1.5%;
+            right: 1.5%;
+            display: flex;
+            justify-content: space-between;
+            font-size: clamp(10px, 2.2vmin, 20px);
+            pointer-events: none;
+            text-shadow: 2px 2px #000;
+        }
+         #ui-container > div {
+            padding: 0.8vmin;
+            background: rgba(0,0,0,0.2);
+            border-radius: 5px;
+         }
+
+        #question-modal, #message-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.85);
+            border: 4px solid white;
+            border-radius: 10px;
+            padding: 3vmin;
+            text-align: center;
+            display: none;
+            flex-direction: column;
+            width: 85%;
+            max-width: 600px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            max-height: 90%;
+        }
+        
+        .modal-content-wrapper {
+            overflow-y: auto;
+            margin-bottom: 2vmin;
+            flex-grow: 1;
+            min-height: 0;
+            display: flex; /* Added to center content within */
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        #message-modal {
+            display: flex;
+        }
+
+        #sentence-text {
+            font-size: clamp(14px, 3vmin, 1.2rem);
+            line-height: 1.5;
+        }
+        #feedback-text {
+            font-size: clamp(12px, 2.5vmin, 1rem);
+            color: #ffc078;
+            min-height: 50px;
+            line-height: 1.4;
+        }
+        #answer-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 2vmin;
+            flex-shrink: 0;
+        }
+        .answer-btn {
+            font-family: 'Press Start 2P', cursive;
+            font-size: clamp(1.5rem, 5vmin, 2.5rem);
+            color: white;
+            background-color: #fa5252;
+            border: 3px solid white;
+            border-radius: 8px;
+            padding: 1.5vmin 3vmin;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .answer-btn:hover {
+            background-color: #ff7b7b;
+            transform: translateY(-3px);
+            box-shadow: 0 5px 10px rgba(0,0,0,0.3);
+        }
+      
+        #message-modal h2 {
+            font-size: clamp(1.5rem, 5vmin, 2.5rem);
+            color: #fcc419;
+            flex-shrink: 0;
+        }
+        #message-modal p {
+             font-size: clamp(12px, 2.5vmin, 1.1rem);
+             line-height: 1.6;
+        }
+        #start-button, #restart-button, #next-level-button {
+            font-family: 'Press Start 2P', cursive;
+            font-size: clamp(1rem, 3vmin, 1.5rem);
+            color: black;
+            background-color: #51cf66;
+            border: 3px solid white;
+            border-radius: 8px;
+            padding: 2vmin 4vmin;
+            cursor: pointer;
+            margin-top: 2vmin;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+         #start-button:hover, #restart-button:hover, #next-level-button:hover {
+            background-color: #8ce99a;
+            transform: translateY(-3px);
+        }
+        #restart-button { background-color: #4dabf7; }
+        #restart-button:hover { background-color: #74c0fc; }
+        #next-level-button { background-color: #fcc419; }
+        #next-level-button:hover { background-color: #ffd43b; }
+
+        #touch-controls {
+            position: absolute;
+            bottom: 2%;
+            left: 2%;
+            right: 2%;
+            display: none; /* Hidden by default, shown via JS if touch is supported */
+            justify-content: space-between;
+            align-items: flex-end;
+            user-select: none;
+            -webkit-user-select: none; /* For iOS */
+            pointer-events: auto; /* Make sure controls are clickable */
+        }
+        .touch-btn {
+            width: clamp(60px, 15vmin, 100px);
+            height: clamp(60px, 15vmin, 100px);
+            background-color: rgba(255, 255, 255, 0.3);
+            border: 3px solid rgba(255, 255, 255, 0.7);
+            border-radius: 50%;
+            font-size: clamp(30px, 8vmin, 50px);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-shadow: 2px 2px #000;
+        }
+        #touch-controls div { display: flex; gap: 3vmin; }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 1vmin 2vmin;
+            text-align: left;
+            width: 90%;
+            max-width: 400px;
+            margin: 1vmin auto;
+            font-size: clamp(14px, 2.8vmin, 1.1rem);
+        }
+        .stats-grid span:nth-child(odd) {
+            font-weight: normal;
+        }
+        .stats-grid span:nth-child(even) {
+            font-weight: bold;
+            text-align: right;
+        }
+        .stats-grid hr {
+            grid-column: 1 / -1;
+            border: 0;
+            border-top: 2px solid white;
+            margin: 1vmin 0;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Punctuation Path</h1>
+    <div id="game-wrapper">
+        <div id="game-container">
+            <canvas id="gameCanvas" width="800" height="600"></canvas>
+            <div id="ui-container">
+                <div id="score">Score: 0</div>
+                <div id="high-score">High: 0</div>
+                <div id="level-display">Level: 1</div>
+                <div id="timer">Time: 00:00</div>
+                <div id="lives">Lives: 3</div>
+            </div>
+            <div id="question-modal">
+                <div class="modal-content-wrapper">
+                    <p id="sentence-text"></p>
+                </div>
+                <div id="answer-buttons">
+                    <button class="answer-btn" data-answer=".">.</button>
+                    <button class="answer-btn" data-answer="?">?</button>
+                    <button class="answer-btn" data-answer="!">!</button>
+                </div>
+                <p id="feedback-text"></p>
+            </div>
+            <div id="message-modal">
+                <!-- Content is dynamically generated -->
+            </div>
+            <div id="touch-controls">
+                <div>
+                    <button id="touch-left" class="touch-btn">⬅️</button>
+                    <button id="touch-right" class="touch-btn">➡️</button>
+                </div>
+                <button id="touch-jump" class="touch-btn">⬆️</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const gameContainer = document.getElementById('game-container');
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const questionModal = document.getElementById('question-modal');
+        const sentenceText = document.getElementById('sentence-text');
+        const feedbackText = document.getElementById('feedback-text');
+        const answerButtons = document.getElementById('answer-buttons');
+        const scoreDisplay = document.getElementById('score');
+        const highScoreDisplay = document.getElementById('high-score');
+        const livesDisplay = document.getElementById('lives');
+        const levelDisplay = document.getElementById('level-display');
+        const timerDisplay = document.getElementById('timer');
+        const messageModal = document.getElementById('message-modal');
+        
+        // Game state
+        let gamePaused = true;
+        let gameStarted = false;
+        let score = 0;
+        let totalScore = 0;
+        let highScore = 0;
+        let lives = 3;
+        let currentLevel = 1;
+        let currentBlock = null;
+        let timeElapsed = 0;
+        let timerInterval;
+
+        // Game settings
+        const gravity = 0.6;
+        const baseJumpPower = -14; 
+        let jumpPower = baseJumpPower;
+        const basePlayerSpeed = 5;
+        let playerSpeed = basePlayerSpeed;
+
+        const player = { x: 50, y: 400, width: 40, height: 60, dx: 0, dy: 0, onGround: false, invincible: false, invincibleTimer: 0, direction: 1 }; // 1 for right, -1 for left
+        const powerup = { active: false, timer: 0 };
+        let particles = [];
+        let backgroundClouds = [];
+
+        function initializeGame() {
+            highScore = localStorage.getItem('punctuationHighScore') || 0;
+            highScoreDisplay.textContent = `High: ${highScore}`;
+            for(let i=0; i < 20; i++) {
+                backgroundClouds.push({
+                    x: Math.random() * 3000,
+                    y: Math.random() * 300,
+                    size: Math.random() * 30 + 20,
+                    speed: Math.random() * 0.2 + 0.1
+                });
+            }
+            setupTouchControls();
+            window.addEventListener('resize', resizeGame);
+            window.addEventListener('orientationchange', resizeGame);
+            resizeGame();
+            showMainMenu();
+        }
+        
+        function resizeGame() {
+            const wrapper = document.getElementById('game-wrapper');
+            const newWidth = wrapper.clientWidth;
+            const newHeight = wrapper.clientHeight;
+            
+            gameContainer.style.width = newWidth + 'px';
+            gameContainer.style.height = newHeight + 'px';
+
+            const gameRatio = 800 / 600;
+            const containerRatio = newWidth / newHeight;
+
+            if (containerRatio > gameRatio) {
+                gameContainer.style.height = newHeight + 'px';
+                gameContainer.style.width = (newHeight * gameRatio) + 'px';
+            } else {
+                gameContainer.style.width = newWidth + 'px';
+                gameContainer.style.height = (newWidth / gameRatio) + 'px';
+            }
+        }
+        
+        function formatTime(totalSeconds) {
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+
+        const allQuestions = [
+            // --- Original Set ---
+            { sentence: "Despite the rain, the team continued to practice on the field", answer: ".", explanation: "This sentence makes a statement, so it ends with a period (.)." },
+            { sentence: "The new exhibit at the science museum features interactive displays", answer: ".", explanation: "Use a period (.) to end a sentence that declares a fact." },
+            { sentence: "What inspired you to write your first novel", answer: "?", explanation: "This sentence asks a direct question, so it needs a question mark (?)." },
+            { sentence: "If you could travel anywhere in the world, where would you go", answer: "?", explanation: "A question mark (?) is used for sentences that ask for information." },
+            { sentence: "I can't believe we're finally going to the concert", answer: "!", explanation: "This sentence shows strong excitement, so it ends with an exclamation point (!)." },
+            { sentence: "That was the most incredible performance I've ever witnessed", answer: "!", explanation: "Use an exclamation point (!) to express strong feelings or emphasis." },
+            { sentence: "Please hand me the blue folder on the top shelf", answer: ".", explanation: "This is a polite command (a request), so it ends with a period (.)." },
+            { sentence: "Watch out for that falling rock", answer: "!", explanation: "This is an urgent command or warning, so an exclamation point (!) is appropriate." },
+            { sentence: "After you finish your chores, will you be able to go to the movies", answer: "?", explanation: "Even with an introductory clause, this sentence asks a question (?)." },
+            { sentence: "Stop that right now", answer: "!", explanation: "A short, forceful command needs an exclamation point (!)." },
+            { sentence: "The concert, which was held outdoors, was a huge success", answer: ".", explanation: "This is a declarative sentence, providing information, so it ends with a period (.)." },
+            { sentence: "Did the teacher say whether the assignment is due on Friday or Monday", answer: "?", explanation: "This sentence asks a question about what the teacher said (?)." },
+            { sentence: "Could you please explain the main theme of the story", answer: "?", explanation: "This is a polite question asking for information, so it needs a question mark (?)." },
+            { sentence: "Wow, that was a close call", answer: "!", explanation: "This sentence expresses surprise and relief, so an exclamation point (!) is best." },
+            { sentence: "Before the game starts, make sure your equipment is ready", answer: ".", explanation: "This is an imperative sentence (a command), but it's instructional, so a period (.) is appropriate." },
+            { sentence: "How on earth did you solve that puzzle so quickly", answer: "?", explanation: "This question shows surprise but is still asking for information, requiring a question mark (?)." },
+            { sentence: "Get out of the way", answer: "!", explanation: "This is a very strong, urgent command, so it needs an exclamation point (!)." },
+            { sentence: "The old library, a building that had stood for a century, was finally being renovated", answer: ".", explanation: "This complex sentence is making a statement of fact, so it ends with a period (.)." },
+            { sentence: "What a beautiful day it is for a picnic", answer: "!", explanation: "This sentence is exclamatory, expressing strong positive feeling about the day." },
+            { sentence: "Do you know if the store on the corner sells stamps", answer: "?", explanation: "This sentence is asking a question, so it requires a question mark (?)." },
+
+            // --- First Expansion ---
+            { sentence: "To become a doctor, you must attend many years of school", answer: ".", explanation: "An introductory phrase doesn't change this sentence from being a simple statement (.)." },
+            { sentence: "What an unbelievable shot that was", answer: "!", explanation: "This sentence exclaims with excitement and disbelief, so it needs an exclamation point (!)." },
+            { sentence: "Have you ever wondered what life would be like on another planet", answer: "?", explanation: "This is a classic question asking about a past experience (?)." },
+            { sentence: "Don't forget to submit your essay by three o'clock tomorrow", answer: ".", explanation: "This is a command, but it's phrased as a reminder, making a period (.) the best choice." },
+            { sentence: "My friend, who is an excellent artist, designed the logo for our club", answer: ".", explanation: "The clause 'who is an excellent artist' adds info, but the sentence is still a statement (.)." },
+            { sentence: "Hurry up or we're going to miss the bus", answer: "!", explanation: "This command expresses urgency, so an exclamation point (!) is the correct punctuation." },
+            { sentence: "Is it true that Kenosha is located in the southeastern corner of Wisconsin", answer: "?", explanation: "This sentence asks a question to confirm a fact, requiring a question mark (?)." },
+            { sentence: "The teacher asked, 'Who can name the protagonist of the story'", answer: "?", explanation: "The entire sentence is a question, so it ends with a question mark (?)." },
+            { sentence: "I can't find my keys anywhere", answer: ".", explanation: "While frustrating, this sentence is a statement of fact, not an outburst. A period (.) is most appropriate." },
+            { sentence: "You're not actually going to eat that, are you", answer: "?", explanation: "Tag questions like 'are you?' turn a statement into a question, requiring a question mark (?)." },
+            { sentence: "That's the best idea I've heard all day", answer: "!", explanation: "This sentence shows strong positive emotion, making an exclamation point (!) the right choice." },
+            { sentence: "When the storm finally passed, a brilliant rainbow appeared in the sky", answer: ".", explanation: "This is a complex sentence that makes a statement, so it ends with a period (.)." },
+            { sentence: "Which of these books would you recommend for a summer reading list", answer: "?", explanation: "This sentence asks for a recommendation, so it needs a question mark (?)." },
+            { sentence: "I am so incredibly proud of everything you have accomplished", answer: "!", explanation: "Strong feeling of pride makes this sentence exclamatory (!)." },
+            { sentence: "Clean your room before you go out with your friends", answer: ".", explanation: "This is a standard command or instruction, so a period (.) is sufficient." },
+            { sentence: "Although I love winter, I'm ready for spring to arrive", answer: ".", explanation: "This sentence states a preference and is a declarative statement (.)." },
+            { sentence: "How many times do I have to tell you to put your shoes away", answer: "?", explanation: "This is a rhetorical question showing frustration, but it's still punctuated as a question (?)." },
+            { sentence: "Suddenly, the lights went out all over the neighborhood", answer: ".", explanation: "This sentence describes an event and is a simple statement of fact (.)." },
+            { sentence: "Look out", answer: "!", explanation: "A short, sharp warning like this is always exclamatory and needs an exclamation point (!)." },
+            { sentence: "Would you mind helping me with this heavy box", answer: "?", explanation: "This is a polite request phrased as a question, so it ends with a question mark (?)." },
+
+            // --- Second Expansion ---
+            { sentence: "Please take out the trash before you leave for school", answer: ".", explanation: "This is a polite command, also known as a request, which ends with a period (.)." },
+            { sentence: "That was a spectacular fireworks display", answer: "!", explanation: "Use an exclamation point (!) to show strong feeling or excitement." },
+            { sentence: "When is the next train to Chicago scheduled to arrive", answer: "?", explanation: "A sentence that asks for information is a question and needs a question mark (?)." },
+            { sentence: "Running a marathon requires months of dedicated training", answer: ".", explanation: "This sentence states a fact, so it ends with a period (.)." },
+            { sentence: "I can't believe you finished the entire puzzle by yourself", answer: "!", explanation: "This sentence expresses surprise, a strong emotion, so it needs an exclamation point (!)." },
+            { sentence: "Which historical figure do you admire the most and why", answer: "?", explanation: "This is a direct question asking for an opinion, so use a question mark (?)." },
+            { sentence: "Stop making that noise immediately", answer: "!", explanation: "This is a forceful command that shows urgency, requiring an exclamation point (!)." },
+            { sentence: "If you don't study for the test, what do you think will happen", answer: "?", explanation: "This conditional sentence asks a question about a future outcome (?)." },
+            { sentence: "The mysterious old house at the end of the street is rumored to be haunted", answer: ".", explanation: "This is a declarative sentence that provides information, ending with a period (.)." },
+            { sentence: "Wow, you did an amazing job on your presentation", answer: "!", explanation: "This sentence starts with an interjection ('Wow') and expresses praise, so use an exclamation point (!)." },
+            { sentence: "Could you tell me where the nearest public library is located", answer: "?", explanation: "This is a polite request phrased as a question, which ends with a question mark (?)." },
+            { sentence: "Even though the path was difficult, the view from the mountaintop was worth it", answer: ".", explanation: "This complex sentence makes a statement and ends with a period (.)." },
+            { sentence: "Are you seriously going outside in this weather without a coat", answer: "?", explanation: "This question expresses disbelief and asks for confirmation, so it needs a question mark (?)." },
+            { sentence: "I've never been so happy in my entire life", answer: "!", explanation: "This sentence expresses a very strong emotion of happiness, requiring an exclamation point (!)." },
+            { sentence: "Remember to check your work for any spelling errors", answer: ".", explanation: "This is a helpful instruction or command, which should end with a period (.)." },
+            { sentence: "Whose turn is it to walk the dog tonight", answer: "?", explanation: "This sentence asks a direct question about whose turn it is, so it needs a question mark (?)." },
+            { sentence: "Ouch, I just stubbed my toe on the table leg", answer: "!", explanation: "Sentences that start with an interjection expressing pain ('Ouch') are exclamatory (!)." },
+            { sentence: "The documentary about deep-sea creatures was absolutely fascinating", answer: ".", explanation: "This sentence is making a statement about the documentary, so it ends with a period (.)." },
+
+            { sentence: "Will you be joining us for the game night on Saturday", answer: "?", explanation: "This is a direct question about future plans, so it needs a question mark (?)." },
+            { sentence: "He asked if we wanted to go to the movies", answer: ".", explanation: "This is an indirect question. It reports what someone asked, so it ends with a period (.)." },
+            { sentence: "That is a ridiculously tall sandwich", answer: "!", explanation: "This sentence expresses surprise or amazement at the sandwich, so an exclamation point (!) is appropriate." },
+            { sentence: "Did you remember to lock the back door before we left", answer: "?", explanation: "This is a yes/no question asking about a past action, requiring a question mark (?)." },
+            { sentence: "After the long and tiring journey, the adventurers finally reached the hidden city", answer: ".", explanation: "This complex sentence is a statement of fact and ends with a period (.)." },
+            { sentence: "This is the last time I'm warning you", answer: "!", explanation: "This statement is delivered with strong emotion and force, making it exclamatory (!)." },
+            { sentence: "What would you do if you won the lottery", answer: "?", explanation: "This sentence asks a hypothetical question, so it needs a question mark (?)." },
+            { sentence: "The quiet forest was suddenly filled with the sound of chirping birds", answer: ".", explanation: "This sentence describes a scene and is a simple statement, ending in a period (.)." },
+            { sentence: "Congratulations on winning the championship game", answer: "!", explanation: "Expressing congratulations is a form of excitement, so this is an exclamatory sentence (!)." },
+            { sentence: "Do you have any idea how to assemble this bookshelf", answer: "?", explanation: "This is a direct question asking for information or help, so it needs a question mark (?)." },
+            { sentence: "The school's annual bake sale is scheduled for next Friday", answer: ".", explanation: "This sentence provides factual information, making it a statement that ends with a period (.)." },
+            { sentence: "That's my seat you're sitting in", answer: ".", explanation: "While this could be said with anger, as written it is a statement of fact. A period (.) is the most neutral choice." }
+        ];
+
+        let levelObjects = [];
+        let enemies = [];
+        let coins = [];
+
+        function createLevel(level) {
+            allQuestions.sort(() => Math.random() - 0.5);
+            levelObjects = [];
+            enemies = [];
+            coins = [];
+            
+            const groundWidth = 3000;
+            levelObjects.push({ type: 'platform', x: 0, y: 550, width: groundWidth, height: 50, color: '#2f9e44' });
+
+            if (level === 1) {
+                levelObjects.push({ type: 'q-block', x: 200, y: 400, question: allQuestions[0] });
+                levelObjects.push({ type: 'platform', x: 350, y: 320, width: 150 });
+                levelObjects.push({ type: 'powerup-block', x: 400, y: 150 });
+                levelObjects.push({ type: 'platform', x: 550, y: 80, width: 100 });
+                coins.push({x: 560, y: 40}, {x: 600, y: 40});
+                levelObjects.push({ type: 'q-block', x: 550, y: 400, question: allQuestions[1] });
+                levelObjects.push({ type: 'platform', x: 700, y: 320, width: 100 });
+                levelObjects.push({ type: 'q-block', x: 950, y: 300, question: allQuestions[2] });
+                levelObjects.push({ type: 'platform', x: 850, y: 450, width: 200 });
+                levelObjects.push({ type: 'platform', x: 1100, y: 280, width: 150 });
+                levelObjects.push({ type: 'q-block', x: 1200, y: 280, question: allQuestions[3] });
+                coins.push({x: 380, y: 280}, {x: 420, y: 280}, {x: 730, y: 280}, {x: 960, y: 250});
+                levelObjects.push({ type: 'goal', x: 1500, y: 350, width: 20, height: 200 });
+            } else if (level === 2) {
+                levelObjects.push({ type: 'platform', x: 150, y: 450, width: 250 });
+                levelObjects.push({ type: 'q-block', x: 250, y: 300, question: allQuestions[4] });
+                levelObjects.push({ type: 'platform', x: 500, y: 450, width: 180 });
+                levelObjects.push({ type: 'q-block', x: 600, y: 300, question: allQuestions[5] });
+                levelObjects.push({ type: 'platform', x: 800, y: 300, width: 200 });
+                levelObjects.push({ type: 'q-block', x: 900, y: 150, question: allQuestions[6] });
+                levelObjects.push({ type: 'powerup-block', x: 850, y: 150 });
+                levelObjects.push({ type: 'q-block', x: 1150, y: 150, question: allQuestions[8] });
+                levelObjects.push({ type: 'platform', x: 1100, y: 450, width: 300 });
+                levelObjects.push({ type: 'q-block', x: 1250, y: 300, question: allQuestions[7] });
+                coins.push({x: 530, y: 410}, {x: 570, y: 410}, {x: 830, y: 260}, {x: 870, y: 260}, {x: 910, y: 260});
+                enemies.push({ x: 810, y: 260, width: 40, height: 40, speed: 1, direction: 1, startX: 810, range: 140 });
+                enemies.push({ x: 1110, y: 410, width: 40, height: 40, speed: 1.5, direction: 1, startX: 1110, range: 240 });
+                levelObjects.push({ type: 'goal', x: 1700, y: 350, width: 20, height: 200 });
+            } else if (level === 3) {
+                 levelObjects.push({ type: 'platform', x: 200, y: 450, width: 100 });
+                 levelObjects.push({ type: 'platform', x: 400, y: 350, width: 100 });
+                 levelObjects.push({ type: 'platform', x: 600, y: 250, width: 100 });
+                 levelObjects.push({ type: 'q-block', x: 625, y: 100, question: allQuestions[8] });
+                 levelObjects.push({ type: 'platform', x: 850, y: 400, width: 250 });
+                 levelObjects.push({ type: 'powerup-block', x: 975, y: 100 });
+                 levelObjects.push({ type: 'q-block', x: 975, y: 250, question: allQuestions[9] });
+                 levelObjects.push({ type: 'platform', x: 1200, y: 300, width: 150 });
+                 levelObjects.push({ type: 'q-block', x: 1250, y: 150, question: allQuestions[10] });
+                 levelObjects.push({ type: 'platform', x: 1500, y: 450, width: 400 });
+                 levelObjects.push({ type: 'platform', x: 1800, y: 180, width: 150 });
+                 coins.push({x: 1810, y: 140}, {x: 1850, y: 140}, {x: 1890, y: 140});
+                 levelObjects.push({ type: 'q-block', x: 1700, y: 300, question: allQuestions[11] });
+                 coins.push({x: 430, y: 310}, {x: 900, y: 360}, {x: 950, y: 360}, {x: 1000, y: 360}, {x: 1550, y: 410});
+                 enemies.push({ x: 860, y: 360, width: 40, height: 40, speed: 2, direction: 1, startX: 860, range: 190 });
+                 enemies.push({ x: 1510, y: 410, width: 40, height: 40, speed: 1.5, direction: 1, startX: 1510, range: 340 });
+                 levelObjects.push({ type: 'goal', x: 2000, y: 350, width: 20, height: 200 });
+            } else if (level === 4) {
+                 levelObjects.push({ type: 'platform', x: 100, y: 400, width: 100 });
+                 levelObjects.push({ type: 'platform', x: 100, y: 250, width: 100 });
+                 levelObjects.push({ type: 'q-block', x: 125, y: 100, question: allQuestions[12] });
+                 levelObjects.push({ type: 'platform', x: 300, y: 450, width: 400 });
+                 enemies.push({ x: 310, y: 410, width: 40, height: 40, speed: 2.5, direction: 1, startX: 310, range: 340 });
+                 levelObjects.push({ type: 'q-block', x: 500, y: 300, question: allQuestions[13] });
+                 levelObjects.push({ type: 'platform', x: 750, y: 350, width: 150 });
+                 levelObjects.push({ type: 'powerup-block', x: 1000, y: 400 });
+                 levelObjects.push({ type: 'platform', x: 1100, y: 200, width: 100 });
+                 levelObjects.push({ type: 'q-block', x: 1125, y: 50, question: allQuestions[14] });
+                 levelObjects.push({ type: 'platform', x: 1300, y: 400, width: 300 });
+                 enemies.push({ x: 1310, y: 360, width: 40, height: 40, speed: 2, direction: 1, startX: 1310, range: 240 });
+                 levelObjects.push({ type: 'platform', x: 1650, y: 300, width: 150 });
+                 levelObjects.push({ type: 'q-block', x: 1675, y: 150, question: allQuestions[15] });
+                 coins.push({x: 350, y: 250}, {x: 400, y: 250}, {x: 780, y: 310}, {x: 1350, y: 200}, {x: 1400, y: 200});
+                 levelObjects.push({ type: 'goal', x: 2200, y: 350, width: 20, height: 200 });
+            } else if (level === 5) {
+                // Tricky start
+                levelObjects.push({ type: 'platform', x: 150, y: 450, width: 50 });
+                levelObjects.push({ type: 'platform', x: 300, y: 350, width: 50 });
+                levelObjects.push({ type: 'platform', x: 450, y: 250, width: 50 });
+                levelObjects.push({ type: 'q-block', x: 450, y: 100, question: allQuestions[16] });
+                // Long platform with fast enemies
+                levelObjects.push({ type: 'platform', x: 600, y: 500, width: 800 });
+                enemies.push({ x: 610, y: 460, width: 40, height: 40, speed: 3, direction: 1, startX: 610, range: 350 });
+                enemies.push({ x: 1000, y: 460, width: 40, height: 40, speed: 3, direction: -1, startX: 1000, range: 350 });
+                levelObjects.push({ type: 'q-block', x: 1000, y: 300, question: allQuestions[17] });
+                // Jump boost section
+                levelObjects.push({ type: 'platform', x: 1500, y: 450, width: 100 });
+                levelObjects.push({ type: 'powerup-block', x: 1525, y: 300 });
+                levelObjects.push({ type: 'platform', x: 1700, y: 200, width: 50 });
+                levelObjects.push({ type: 'platform', x: 1900, y: 100, width: 50 });
+                levelObjects.push({ type: 'q-block', x: 1900, y: -50, question: allQuestions[18] }); // Very high
+                // Final stretch
+                levelObjects.push({ type: 'platform', x: 2100, y: 400, width: 200 });
+                levelObjects.push({ type: 'q-block', x: 2200, y: 250, question: allQuestions[19] });
+                coins.push({x: 160, y: 410}, {x: 310, y: 310}, {x: 800, y: 460}, {x: 1200, y: 460}, {x: 1710, y: 160});
+                levelObjects.push({ type: 'goal', x: 2500, y: 350, width: 20, height: 200 });
+            }
+
+             levelObjects.forEach(obj => {
+                if (obj.width === undefined) obj.width = 50;
+                if (obj.height === undefined) obj.height = 50;
+                if (obj.color === undefined) obj.color = '#9c6644';
+            });
+        }
+
+        const camera = { x: 0, y: 0, update: function() { this.x = player.x - canvas.width / 3; if (this.x < 0) this.x = 0; } };
+        let keys = {};
+        window.addEventListener('keydown', (e) => keys[e.code] = true);
+        window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+        function askQuestion(block) {
+            gamePaused = true;
+            currentBlock = block;
+            sentenceText.textContent = block.question.sentence;
+            feedbackText.textContent = '';
+            questionModal.style.display = 'flex';
+            document.getElementById('touch-controls').style.display = 'none'; // Hide controls when question appears
+        }
+        
+        function handleAnswer(e) {
+            if (!currentBlock) return;
+            const selectedAnswer = e.target.dataset.answer;
+            const correct = selectedAnswer === currentBlock.question.answer;
+
+            document.querySelectorAll('.answer-btn').forEach(btn => btn.disabled = true);
+
+            if (correct) { 
+                e.target.style.backgroundColor = '#51cf66';
+                feedbackText.textContent = "Correct!";
+                score += 100; 
+                currentBlock.answered = true; 
+                currentBlock.type = 'used-block'; 
+                setTimeout(() => { 
+                    questionModal.style.display = 'none'; 
+                    gamePaused = false; 
+                    currentBlock = null; 
+                    resetAnswerButtons();
+                    const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+                    if (isTouchDevice) document.getElementById('touch-controls').style.display = 'flex';
+                }, 1500);
+            } else { 
+                lives--; 
+                feedbackText.textContent = currentBlock.question.explanation; 
+                currentBlock.answered = true;
+                currentBlock.type = 'used-block';
+                
+                e.target.style.backgroundColor = '#c92a2a';
+                document.querySelector(`.answer-btn[data-answer="${currentBlock.question.answer}"]`).style.backgroundColor = '#51cf66';
+
+                setTimeout(() => { 
+                    questionModal.style.display = 'none'; 
+                    gamePaused = false; 
+                    currentBlock = null; 
+                    if (lives <= 0) {
+                        endGame("Game Over!");
+                    } else {
+                        const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+                        if (isTouchDevice) document.getElementById('touch-controls').style.display = 'flex';
+                    }
+                    resetAnswerButtons();
+                }, 3000);
+            }
+            updateUI();
+        }
+
+        function resetAnswerButtons() {
+            document.querySelectorAll('.answer-btn').forEach(btn => {
+                btn.disabled = false;
+                btn.style.backgroundColor = '';
+            });
+        }
+        
+        function setupTouchControls() {
+            const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+            const touchControls = document.getElementById('touch-controls');
+            if (!isTouchDevice) {
+                touchControls.style.display = 'none';
+                return;
+            }
+            
+            // Do not show controls here by default. Let game state handle it.
+
+            const leftBtn = document.getElementById('touch-left');
+            const rightBtn = document.getElementById('touch-right');
+            const jumpBtn = document.getElementById('touch-jump');
+            leftBtn.addEventListener('touchstart', (e) => { e.preventDefault(); keys['ArrowLeft'] = true; });
+            leftBtn.addEventListener('touchend', (e) => { e.preventDefault(); keys['ArrowLeft'] = false; });
+            rightBtn.addEventListener('touchstart', (e) => { e.preventDefault(); keys['ArrowRight'] = true; });
+            rightBtn.addEventListener('touchend', (e) => { e.preventDefault(); keys['ArrowRight'] = false; });
+            jumpBtn.addEventListener('touchstart', (e) => { e.preventDefault(); keys['ArrowUp'] = true; });
+            jumpBtn.addEventListener('touchend', (e) => { e.preventDefault(); keys['ArrowUp'] = false; });
+        }
+
+        answerButtons.addEventListener('click', (e) => { if (e.target.classList.contains('answer-btn')) handleAnswer(e); });
+        
+        function updateUI() { 
+            scoreDisplay.textContent = `Score: ${totalScore + score}`; 
+            livesDisplay.textContent = `Lives: ${lives}`; 
+            levelDisplay.textContent = `Level: ${currentLevel}`; 
+            timerDisplay.textContent = `Time: ${formatTime(timeElapsed)}`; 
+            highScoreDisplay.textContent = `High: ${highScore}`; 
+        }
+        function resetPlayer() { player.x = 50; player.y = 400; player.dx = 0; player.dy = 0; player.invincible = false; player.invincibleTimer = 0; camera.x = 0; }
+        
+        function createParticles(x, y, color) {
+            for(let i = 0; i < 15; i++) {
+                particles.push({
+                    x: x, y: y,
+                    dx: (Math.random() - 0.5) * 4,
+                    dy: (Math.random() - 0.5) * 4,
+                    life: Math.random() * 30 + 20,
+                    color: color
+                });
+            }
+        }
+
+        function drawBackground() {
+            ctx.fillStyle = '#d0eaff';
+            backgroundClouds.forEach(cloud => {
+                let drawX = cloud.x - camera.x * cloud.speed;
+                if (drawX + cloud.size < -100) cloud.x += 3000 + 200;
+                if (drawX > canvas.width + 100) cloud.x -= 3000 + 200;
+                ctx.beginPath();
+                ctx.arc(drawX, cloud.y, cloud.size, 0, Math.PI * 2);
+                ctx.arc(drawX + cloud.size * 0.8, cloud.y, cloud.size * 0.8, 0, Math.PI * 2);
+                ctx.arc(drawX - cloud.size * 0.7, cloud.y, cloud.size * 0.7, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function drawPlayer() {
+            ctx.save();
+            if (powerup.active) { ctx.shadowBlur = 20; ctx.shadowColor = "gold"; }
+            if (player.invincible && Math.floor(player.invincibleTimer / 10) % 2 === 0) { ctx.globalAlpha = 0.5; }
+            const drawX = player.x + player.width / 2;
+            const drawY = player.y + player.height / 2;
+            ctx.translate(drawX, drawY);
+            if (player.direction === -1) { ctx.scale(-1, 1); }
+            ctx.font = '50px sans-serif'; 
+            ctx.textAlign = 'center'; 
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🤖', 0, 0);
+            ctx.restore();
+        }
+        
+        function drawEnemies() { ctx.font = '40px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; enemies.forEach(enemy => { ctx.fillText('🐞', enemy.x + enemy.width / 2, enemy.y + enemy.height / 2); }); }
+        function drawCoins() { ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; coins.forEach(coin => { if(!coin.collected) { ctx.fillText('🪙', coin.x + 15, coin.y + 15); } }); }
+        
+        function drawLevelObjects() {
+            levelObjects.forEach(obj => {
+                let color = obj.color;
+                if (obj.type === 'used-block') color = '#784917';
+                ctx.fillStyle = color;
+                if (obj.type === 'platform' || obj.type === 'used-block') {
+                    ctx.fillRect(obj.x, obj.y, obj.width, obj.height);
+                } else if (obj.type === 'q-block' && !obj.answered) {
+                    ctx.fillStyle = '#fcc419'; ctx.fillRect(obj.x, obj.y, obj.width, obj.height);
+                    ctx.fillStyle = 'black'; ctx.font = '30px "Press Start 2P"'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText('?', obj.x + obj.width / 2, obj.y + obj.height / 2 + 2);
+                } else if (obj.type === 'powerup-block' && !obj.answered) {
+                    ctx.fillStyle = '#ff922b'; ctx.fillRect(obj.x, obj.y, obj.width, obj.height);
+                    ctx.fillStyle = 'white'; ctx.font = '30px "Press Start 2P"'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                    ctx.fillText('⭐', obj.x + obj.width / 2, obj.y + obj.height / 2 + 2);
+                } else if (obj.type === 'goal') {
+                    ctx.fillStyle = '#ced4da'; ctx.fillRect(obj.x, obj.y, obj.width, obj.height);
+                    ctx.fillStyle = '#51cf66'; ctx.beginPath(); ctx.moveTo(obj.x + obj.width, obj.y); ctx.lineTo(obj.x + obj.width + 50, obj.y + 25); ctx.lineTo(obj.x + obj.width, obj.y + 50); ctx.closePath(); ctx.fill();
+                }
+            });
+        }
+        
+        function updateParticles() {
+            for(let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.dx; p.y += p.dy; p.life--;
+                if(p.life <= 0) particles.splice(i, 1);
+            }
+        }
+        
+        function drawParticles() {
+            particles.forEach(p => {
+                ctx.save();
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life / 40;
+                ctx.fillRect(p.x, p.y, 5, 5);
+                ctx.restore();
+            });
+        }
+
+        function updateEnemies() { enemies.forEach(enemy => { enemy.x += enemy.speed * enemy.direction; if (enemy.x <= enemy.startX || enemy.x >= enemy.startX + enemy.range) { enemy.direction *= -1; } }); }
+
+        function updatePlayer() {
+            if (player.invincible) { player.invincibleTimer--; if(player.invincibleTimer <= 0) player.invincible = false; }
+            if (powerup.active) { powerup.timer--; if(powerup.timer <= 0) { powerup.active = false; jumpPower = baseJumpPower; } }
+            if (keys['ArrowRight']) { player.dx = playerSpeed; player.direction = 1; } 
+            else if (keys['ArrowLeft']) { player.dx = -playerSpeed; player.direction = -1; } 
+            else { player.dx = 0; }
+            if (keys['ArrowUp'] && player.onGround) { player.dy = jumpPower; player.onGround = false; }
+
+            player.x += player.dx; player.dy += gravity; player.y += player.dy; player.onGround = false;
+
+            levelObjects.forEach(obj => {
+                if (obj.type === 'platform' || obj.type === 'q-block' || obj.type === 'used-block' || obj.type === 'powerup-block') {
+                    if (player.x < obj.x + obj.width && player.x + player.width > obj.x && player.y < obj.y + obj.height && player.y + player.height > obj.y) {
+                        if (player.dy > 0 && player.y + player.height - player.dy <= obj.y) { player.y = obj.y - player.height; player.dy = 0; player.onGround = true; }
+                        else if (player.dy < 0 && player.y - player.dy >= obj.y + obj.height) {
+                           player.y = obj.y + obj.height; player.dy = 1; 
+                           if (obj.type === 'q-block' && !obj.answered) {
+                               createParticles(obj.x + 25, obj.y + 25, '#fcc419');
+                               askQuestion(obj);
+                           }
+                           if (obj.type === 'powerup-block' && !obj.answered) {
+                               powerup.active = true; powerup.timer = 300;
+                               jumpPower = baseJumpPower * 1.4;
+                               obj.answered = true; obj.type = 'used-block';
+                               createParticles(obj.x + 25, obj.y + 25, 'gold');
+                           }
+                        }
+                        else if (player.dx > 0 && player.x + player.width - player.dx <= obj.x) player.x = obj.x - player.width;
+                        else if (player.dx < 0 && player.x - player.dx >= obj.x + obj.width) player.x = obj.x + obj.width;
+                    }
+                } else if (obj.type === 'goal') { if (player.x < obj.x + obj.width && player.x + player.width > obj.x && player.y < obj.y + obj.height && player.y + player.height > obj.y) { levelComplete(); } }
+            });
+            
+            enemies.forEach(enemy => {
+                 if (!player.invincible && player.x < enemy.x + enemy.width && player.x + player.width > enemy.x && player.y < enemy.y + enemy.height && player.y + player.height > enemy.y) {
+                      lives--; updateUI();
+                      if (lives <= 0) { endGame("Game Over!"); } else { player.invincible = true; player.invincibleTimer = 180; }
+                 }
+            });
+
+            coins.forEach(coin => {
+                if(!coin.collected && player.x < coin.x + 30 && player.x + player.width > coin.x && player.y < coin.y + 30 && player.y + player.height > coin.y) {
+                    coin.collected = true; score += 50; updateUI(); createParticles(coin.x + 15, coin.y + 15, '#fcc419');
+                }
+            });
+            
+            if (player.y > canvas.height) { lives--; updateUI(); if(lives > 0) resetPlayer(); else endGame("You fell!"); }
+            if (player.x < camera.x) player.x = camera.x;
+        }
+        
+        function showStatsScreen(title) {
+            document.getElementById('touch-controls').style.display = 'none'; // Hide controls on stats screen
+            gamePaused = true;
+            clearInterval(timerInterval);
+            totalScore += score;
+            const baseScore = totalScore;
+            const livesBonus = lives * 500;
+            const finalSummativeScore = Math.max(0, baseScore + livesBonus - timeElapsed);
+
+            if (finalSummativeScore > highScore) { 
+                highScore = finalSummativeScore; 
+                localStorage.setItem('punctuationHighScore', highScore); 
+            }
+            
+            messageModal.innerHTML = `
+                <div class="modal-content-wrapper">
+                    <h2>${title}</h2>
+                    <div class="stats-grid">
+                        <span>Base Score:</span><span>${baseScore}</span>
+                        <span>Lives Bonus (x500):</span><span>+${livesBonus}</span>
+                        <span>Time Penalty:</span><span>-${timeElapsed}s</span>
+                        <hr>
+                        <span>Final Score:</span><span>${finalSummativeScore}</span>
+                    </div>
+                    <p>High Score: ${highScore}</p>
+                </div>
+                <button id="restart-button">Play Again</button>`;
+
+            messageModal.style.display = 'flex';
+            setupModalButtonListeners();
+        }
+
+        function levelComplete() {
+            gamePaused = true;
+            totalScore += score;
+            
+            if (currentLevel < 5) {
+                 document.getElementById('touch-controls').style.display = 'none'; // Hide controls between levels
+                 messageModal.innerHTML = `
+                    <div class="modal-content-wrapper">
+                        <h2>Level ${currentLevel} Complete!</h2>
+                        <p>Current Score: ${totalScore}</p>
+                    </div>
+                    <button id="next-level-button">Next Level</button>`;
+                 messageModal.style.display = 'flex';
+                 setupModalButtonListeners();
+             } else {
+                showStatsScreen("Run Complete!");
+             }
+        }
+
+        function endGame(message){
+            showStatsScreen(message);
+        }
+
+        function updateGameTimer() {
+            if (!gamePaused) {
+                timeElapsed++;
+                updateUI();
+            }
+        }
+
+        function gameLoop() {
+            if (!gameStarted) return;
+            if (!gamePaused) { updatePlayer(); updateEnemies(); camera.update(); updateParticles(); }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.save(); ctx.translate(-camera.x, -camera.y);
+            drawBackground();
+            drawLevelObjects(); drawEnemies(); drawCoins(); drawParticles(); drawPlayer();
+            ctx.restore();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        function startLevel() {
+            messageModal.style.display = 'none'; 
+            const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+            if (isTouchDevice) {
+                document.getElementById('touch-controls').style.display = 'flex';
+            }
+            score = 0; 
+            gamePaused = false; 
+            keys = {};
+            createLevel(currentLevel); 
+            resetPlayer(); 
+            updateUI();
+        }
+
+        function startGame() {
+            if (!gameStarted) { // Prevent multiple starts if button is spammed
+                 gameStarted = true; 
+                 currentLevel = 1; 
+                 lives = 3; 
+                 totalScore = 0;
+                 timeElapsed = 0;
+                 clearInterval(timerInterval);
+                 timerInterval = setInterval(updateGameTimer, 1000);
+                 startLevel();
+                 gameLoop();
+            }
+        }
+        
+        function showMainMenu() {
+            messageModal.innerHTML = `
+                <div class="modal-content-wrapper">
+                    <h2>Welcome to Punctuation Path!</h2>
+                    <p>Use Arrow keys or on-screen controls to move and jump. Hit '?' blocks for questions. Hit '⭐' blocks for a JUMP BOOST to reach new heights! Complete all 5 levels as fast as you can for a high score!</p>
+                </div>
+                <button id="start-button">Start Game</button>`;
+            messageModal.style.display = 'flex';
+            setupModalButtonListeners();
+        }
+
+        function setupModalButtonListeners() {
+            const startBtn = document.getElementById('start-button');
+            const restartBtn = document.getElementById('restart-button');
+            const nextLevelBtn = document.getElementById('next-level-button');
+
+            const handleEvent = (event, handler) => {
+                event.preventDefault();
+                event.stopPropagation();
+                handler();
+            };
+
+            if (startBtn) {
+                startBtn.addEventListener('click', (e) => handleEvent(e, startGame));
+                startBtn.addEventListener('touchstart', (e) => handleEvent(e, startGame));
+            }
+            if (restartBtn) {
+                restartBtn.addEventListener('click', (e) => handleEvent(e, () => {
+                    gameStarted = false;
+                    showMainMenu();
+                }));
+                 restartBtn.addEventListener('touchstart', (e) => handleEvent(e, () => {
+                    gameStarted = false;
+                    showMainMenu();
+                }));
+            }
+            if (nextLevelBtn) {
+                nextLevelBtn.addEventListener('click', (e) => handleEvent(e, () => {
+                    currentLevel++;
+                    startLevel();
+                }));
+                 nextLevelBtn.addEventListener('touchstart', (e) => handleEvent(e, () => {
+                    currentLevel++;
+                    startLevel();
+                }));
+            }
+        }
+
+        initializeGame();
+
+    </script>
+</body>
+</html>
+
